@@ -1,0 +1,23 @@
+
+
+
+  .canvas-wrap {
+    /* no overflow:hidden — let it grow with the SVG */
+    position: relative; background: var(--bg);
+  }
+  .canvas-wrap .mindmap-svg { display: block; width: 100%; }
+
+  
+
+  .mm-node-group { transition: transform 0.15s; cursor: pointer; }
+  .mm-node-group:hover .mm-node-shape { filter: brightness(1.14); }
+  .mm-node-group.mm-selected .mm-node-shape {
+    stroke: #fff !important; stroke-width: 2.8px !important;
+    filter: brightness(1.2) drop-shadow(0 0 7px rgba(255,107,107,0.55)) !important;
+  }
+  .mm-desc-dot { animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{ opacity:1 } 50%{ opacity:0.35 } }
+
+  .sidebar::-webkit-scrollbar        { width: 6px; }
+  .sidebar::-webkit-scrollbar-track  { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb  { background: var(--border); border-radius: 3px; }

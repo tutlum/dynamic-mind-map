@@ -137,7 +137,7 @@
   // ─── Brush-stroke connector path ───────────────────────────────────────────
   function brushConnectorPath(x1, y1, x2, y2) {
     const segments  = 10;
-    const wobble    = 2.5;
+    const wobble    = 4.5;
     const halfWidth = 1.6;
 
     const dx = x2 - x1, dy = y2 - y1;
@@ -226,13 +226,48 @@
     }
 
     update() {
-      const rect = this.container.getBoundingClientRect();
-      this.w = rect.width  || 800;
-      this.h = rect.height || 600;
+      // Recalculate container width, refit, resize SVG height to match content.
+      // Node positions (raw data coords) never change — only the viewport transform.
+      this.w = this.container.getBoundingClientRect().width || 800;
+      const fit = this._computeFit(this.w);
+
       this.svg.setAttribute('width',  this.w);
-      this.svg.setAttribute('height', this.h);
-      // no layout — just redraw (positions already fixed)
-      this._draw();
+      this.svg.setAttribute('height', fit.svgHeight);
+      this.container.style.height = fit.svgHeight + 'px';
+
+      const vp = this.svg.querySelector('#mm-viewport');
+      if (vp) vp.setAttribute('transform', `translate(${fit.tx}, ${fit.ty}) scale(${fit.scale})`);
+    }
+
+    // ── Fit calculation ───────────────────────────────────────────────────────
+    // Returns { scale, tx, ty, svgHeight } so the entire node set fits the
+    // available container width with a small padding, and the SVG height is
+    // exactly the scaled content height (plus the same padding).
+    _computeFit(containerWidth) {
+      const pad = 24; // px padding on each side
+
+      // bounding box of all nodes in raw (data) coordinates
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      this.nodes.forEach((n) => {
+        minX = Math.min(minX, n.x);
+        minY = Math.min(minY, n.y);
+        maxX = Math.max(maxX, n.x + n.w);
+        maxY = Math.max(maxY, n.y + n.h);
+      });
+
+      const rawW = maxX - minX;
+      const rawH = maxY - minY;
+
+      // scale to fit width (never upscale beyond 1:1)
+      const scale = Math.min(1, (containerWidth - pad * 2) / rawW);
+
+      // center horizontally; top-align with padding
+      const tx = pad + (containerWidth - pad * 2 - rawW * scale) / 2 - minX * scale;
+      const ty = pad - minY * scale;
+
+      const svgHeight = Math.round(rawH * scale + pad * 2);
+
+      return { scale, tx, ty, svgHeight };
     }
 
     selectNode(identifier) {
@@ -248,9 +283,8 @@
 
     // ── Internal ─────────────────────────────────────────────────────────────
     _prepare() {
-      const rect = this.container.getBoundingClientRect();
-      this.w = this.opts.width  || rect.width  || 800;
-      this.h = this.opts.height || rect.height || 600;
+      this.w = this.opts.width || this.container.getBoundingClientRect().width || 800;
+      // height is NOT read from the container — it will be derived from the content
 
       // flatten tree
       this.nodes = [];
@@ -267,7 +301,6 @@
       resolveColors(this.nodes, this.opts.colors.node);
 
       // read positions from data (x, y)
-      const cx = this.w / 2, cy = this.h / 2;
       this.nodes.forEach((n, i) => {
         if (typeof n.data.x === 'number' && typeof n.data.y === 'number') {
           n.x = n.data.x;
@@ -276,8 +309,8 @@
           // fallback: radial layout if coords missing
           const angle = (i / this.nodes.length) * Math.PI * 2;
           const dist  = 100 + n.depth * 60;
-          n.x = cx + Math.cos(angle) * dist;
-          n.y = cy + Math.sin(angle) * dist;
+          n.x = (this.w / 2) + Math.cos(angle) * dist;
+          n.y = 300            + Math.sin(angle) * dist;
         }
       });
 
@@ -288,12 +321,17 @@
 
     _createSVG() {
       if (this.svg) this.svg.remove();
-      const ns = 'http://www.w3.org/2000/svg';
+      const ns  = 'http://www.w3.org/2000/svg';
+      const fit = this._computeFit(this.w);
+
       this.svg = document.createElementNS(ns, 'svg');
       this.svg.setAttribute('width',  this.w);
-      this.svg.setAttribute('height', this.h);
+      this.svg.setAttribute('height', fit.svgHeight);
       this.svg.setAttribute('class',  'mindmap-svg');
       this.svg.style.display = 'block';
+
+      // let the container grow to the content height
+      this.container.style.height = fit.svgHeight + 'px';
 
       const defs = document.createElementNS(ns, 'defs');
       defs.innerHTML = `
@@ -318,14 +356,23 @@
       }
 
       this.svg.appendChild(defs);
+
+      // Single viewport group — all drawing goes inside here.
+      // Scaling and translating this one group is all update() needs to do.
+      const vp = document.createElementNS(ns, 'g');
+      vp.setAttribute('id', 'mm-viewport');
+      vp.setAttribute('transform', `translate(${fit.tx}, ${fit.ty}) scale(${fit.scale})`);
+      this.svg.appendChild(vp);
+
       this.container.appendChild(this.svg);
     }
 
     _draw() {
-      const ns   = 'http://www.w3.org/2000/svg';
-      const defs = this.svg.querySelector('defs');
-      this.svg.innerHTML = '';
-      if (defs) this.svg.appendChild(defs);
+      const ns  = 'http://www.w3.org/2000/svg';
+      const vp  = this.svg.querySelector('#mm-viewport');
+
+      // clear only the viewport contents (defs stay untouched)
+      while (vp.firstChild) vp.removeChild(vp.firstChild);
 
       // connectors
       const cg = document.createElementNS(ns, 'g');
@@ -334,13 +381,13 @@
         if (!n.parent) return;
         cg.appendChild(this._makeConnector(this.nodeMap[n.parent], n));
       });
-      this.svg.appendChild(cg);
+      vp.appendChild(cg);
 
       // nodes
       const ng = document.createElementNS(ns, 'g');
       ng.setAttribute('class', 'mm-nodes');
       this.nodes.forEach((n) => ng.appendChild(this._makeNode(n)));
-      this.svg.appendChild(ng);
+      vp.appendChild(ng);
     }
 
     _makeConnector(pNode, cNode) {
