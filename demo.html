@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MindMap.js — Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg:        #0f1117;
+    --surface:   #1a1d27;
+    --surface2:  #232736;
+    --border:    #2e3345;
+    --text:      #e2e4ea;
+    --text-dim:  #6b7280;
+    --accent:    #e8a87c;
+    --red:       #ff6b6b;
+  }
+
+  html, body {
+    height: 100%; background: var(--bg); color: var(--text);
+    font-family: 'DM Sans', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5; overflow: hidden;
+  }
+
+  /* ── layout ─────────────────────────────────────────────────────── */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    height: 100vh;
+  }
+  .canvas-wrap { position: relative; overflow: hidden; background: var(--bg); }
+  .canvas-wrap .mindmap-svg { display: block; width: 100%; height: 100%; }
+
+  /* ── sidebar ────────────────────────────────────────────────────── */
+  .sidebar {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+  }
+  .sidebar-header { padding: 20px 20px 12px; border-bottom: 1px solid var(--border); }
+  .sidebar-header h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; color: var(--accent); }
+  .sidebar-header p  { font-size: 11px; color: var(--text-dim); margin-top: 3px; }
+
+  /* ── description panel ──────────────────────────────────────────── */
+  .desc-panel {
+    margin: 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px; overflow: hidden;
+    min-height: 100px;
+    transition: border-color 0.25s;
+  }
+  .desc-panel:not(.mm-panel-empty) { border-color: var(--accent); }
+  .desc-panel .mm-panel-header {
+    border-left: 4px solid var(--accent);
+    padding: 10px 14px 6px;
+    background: rgba(255,255,255,0.03);
+  }
+  .desc-panel .mm-panel-title  { font-size: 15px; font-weight: 700; color: var(--text); }
+  .desc-panel .mm-panel-body   { padding: 0 14px 12px; color: var(--text-dim); font-size: 13px; line-height: 1.6; }
+  .desc-panel .mm-panel-placeholder { color: var(--text-dim); font-size: 12px; font-style: italic; padding: 24px 14px; text-align: center; }
+
+  /* ── controls ───────────────────────────────────────────────────── */
+  .controls-section { padding: 12px 16px; border-top: 1px solid var(--border); }
+  .controls-section h4 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); margin-bottom: 10px; font-weight: 600; }
+
+  .ctrl-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .ctrl-row label { font-size: 12px; color: var(--text); min-width: 80px; }
+  .ctrl-row select,
+  .ctrl-row input[type="range"] {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 6px; padding: 4px 8px;
+    font-size: 12px; font-family: inherit; outline: none;
+  }
+  .ctrl-row select:focus { border-color: var(--accent); }
+  .ctrl-row input[type="range"] {
+    -webkit-appearance: none; height: 4px; border: none; padding: 0;
+    border-radius: 2px; background: var(--border);
+  }
+  .ctrl-row input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--accent); cursor: pointer;
+  }
+  .ctrl-row .range-val { font-size: 11px; color: var(--text-dim); min-width: 32px; text-align: right; font-family: 'DM Mono', monospace; }
+
+  .btn-rerender {
+    width: 100%; margin-top: 6px; padding: 7px;
+    background: var(--accent); color: #1a1a2e;
+    border: none; border-radius: 6px;
+    font-weight: 600; font-size: 12px; cursor: pointer;
+    transition: filter 0.2s;
+  }
+  .btn-rerender:hover { filter: brightness(1.15); }
+
+  .btn-export {
+    width: 100%; padding: 7px;
+    background: #3d7fa3; color: #fff;
+    border: none; border-radius: 6px;
+    font-weight: 600; font-size: 12px; cursor: pointer;
+    transition: filter 0.2s;
+  }
+  .btn-export:hover { filter: brightness(1.15); }
+  .btn-export:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── SVG node styles ─────────────────────────────────────────────── */
+  .mm-node-group { transition: transform 0.15s; }
+  .mm-node-group:hover .mm-node-shape { filter: brightness(1.14); }
+  .mm-node-group.mm-selected .mm-node-shape {
+    stroke: #fff !important; stroke-width: 2.8px !important;
+    filter: brightness(1.2) drop-shadow(0 0 7px rgba(255,107,107,0.55)) !important;
+  }
+  .mm-node-group:hover .mm-hit { fill: rgba(255,255,255,0.06); }
+
+  .mm-desc-dot { animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{ opacity:1 } 50%{ opacity:0.35 } }
+
+  /* ── scrollbar ───────────────────────────────────────────────────── */
+  .sidebar::-webkit-scrollbar        { width: 6px; }
+  .sidebar::-webkit-scrollbar-track  { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb  { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <div class="canvas-wrap" id="mindmap-container"></div>
+
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h1>MindMap.js</h1>
+      <p>Click any node to read its description</p>
+    </div>
+
+    <!-- description panel — place this wherever you like on your page -->
+    <div class="desc-panel mm-panel-empty" id="description-panel">
+      <p class="mm-panel-placeholder">Click a node to see its description</p>
+    </div>
+
+    <!-- MODE switcher -->
+    <div class="controls-section">
+      <h4>Mode</h4>
+      <div class="ctrl-row">
+        <label>Render Mode</label>
+        <select id="ctrl-mode">
+          <option value="edit" selected>Edit (drag + force)</option>
+          <option value="display">Display (fixed coords)</option>
+        </select>
+      </div>
+      <button class="btn-export" id="btn-export" style="margin-top:6px;">Export JSON (with coords)</button>
+    </div>
+
+    <!-- node style -->
+    <div class="controls-section">
+      <h4>Node Style</h4>
+      <div class="ctrl-row">
+        <label>Shape</label>
+        <select id="ctrl-nodeStyle">
+          <option value="brush" selected>Brush stroke</option>
+          <option value="box">Box</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- connector style — now includes "brush" -->
+    <div class="controls-section">
+      <h4>Connector Style</h4>
+      <div class="ctrl-row">
+        <label>Type</label>
+        <select id="ctrl-connStyle">
+          <option value="brush" selected>Brush stroke</option>
+          <option value="curve">Curve</option>
+          <option value="line">Straight line</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- force sliders -->
+    <div class="controls-section">
+      <h4>Force Layout</h4>
+      <div class="ctrl-row">
+        <label>Repulsion</label>
+        <input type="range" id="ctrl-repulsion" min="400" max="5000" value="2200" />
+        <span class="range-val" id="val-repulsion">2200</span>
+      </div>
+      <div class="ctrl-row">
+        <label>X-Scale</label>
+        <input type="range" id="ctrl-xscale" min="10" max="40" value="19" />
+        <span class="range-val" id="val-xscale">1.9</span>
+      </div>
+      <div class="ctrl-row">
+        <label>Attraction</label>
+        <input type="range" id="ctrl-attraction" min="1" max="20" value="5" />
+        <span class="range-val" id="val-attraction">0.05</span>
+      </div>
+      <div class="ctrl-row">
+        <label>Iterations</label>
+        <input type="range" id="ctrl-iterations" min="40" max="250" value="130" />
+        <span class="range-val" id="val-iterations">130</span>
+      </div>
+      <button class="btn-rerender" id="btn-rerender">Re-layout &amp; Render</button>
+    </div>
+
+    <!-- legend -->
+    <div class="controls-section">
+      <h4>Legend</h4>
+      <p style="font-size:11px;color:var(--text-dim);line-height:1.8;">
+        <span style="color:var(--red);font-weight:600;">●</span> Red dot = description available<br/>
+        <strong style="color:var(--text);">Root node</strong> is pinned at center<br/>
+        <strong style="color:var(--text);">Colors</strong> are set per-node in the data.<br/>
+        &nbsp;&nbsp;Children without a color inherit &amp; lighten their parent's.<br/>
+        <strong style="color:var(--text);">Connectors</strong> pick up the child-node color.<br/>
+        <br/>
+        <strong style="color:var(--text);">Edit mode:</strong> drag nodes, force-layout, export JSON.<br/>
+        <strong style="color:var(--text);">Display mode:</strong> renders fixed positions from data.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script src="mindmap-core.js"></script>
+<script src="mindmap-edit.js"></script>
+<script>
+(function () {
+
+  // ── data — colors only on root + depth-1; children inherit + lighten ─────
+  const data = {
+    nodeName:    "My Project",
+    description: "The central hub of everything. This is the root node that ties all major themes together into one cohesive vision.",
+    color:       "#c9785a",
+    children: [
+      {
+        nodeName:    "Strategy",
+        description: "High-level planning and goal-setting. Defines KPIs and long-term roadmap for the entire initiative.",
+        color:       "#d4734a",
+        children: [
+          { nodeName: "Goals",    description: "Concrete, measurable objectives aligned with the company's annual OKRs." },
+          { nodeName: "KPIs",     description: "Key Performance Indicators tracked weekly via the analytics dashboard." },
+          { nodeName: "Timeline", description: "Quarterly milestones broken down into sprints. Updated every two weeks." }
+        ]
+      },
+      {
+        nodeName:    "Design",
+        description: "All UX/UI work including wireframes, prototypes, and the design system documentation.",
+        color:       "#4a9e8e",
+        children: [
+          { nodeName: "Wireframes", description: "Low-fidelity sketches created in Figma during discovery workshops." },
+          { nodeName: "Prototypes", description: "Interactive high-fidelity prototypes used for user-testing sessions." }
+        ]
+      },
+      {
+        nodeName:    "Engineering",
+        description: "Backend and frontend development. Covers architecture decisions, tech stack choices, and sprint deliverables.",
+        color:       "#7b5ea7",
+        children: [
+          { nodeName: "Frontend", description: "React + TypeScript stack. Component library built on top of shadcn/ui." },
+          { nodeName: "Backend",  description: "Node.js with Express. PostgreSQL as the primary data store." },
+          { nodeName: "DevOps",   description: "CI/CD via GitHub Actions. Deployed on AWS ECS with auto-scaling." }
+        ]
+      },
+      {
+        nodeName:    "Marketing",
+        description: "Brand positioning, content calendar, and go-to-market strategy for the product launch.",
+        color:       "#3d7fa3",
+        children: [
+          { nodeName: "Content", description: "Blog posts, social media copy, and landing page copy managed in Notion." },
+          { nodeName: "Launch",  description: "Coordinated launch event planned for Q2 with influencer partnerships." }
+        ]
+      },
+      {
+        nodeName:    "Research",
+        description: "User research, competitive analysis, and market sizing to validate product-market fit.",
+        color:       "#7a9e3d",
+        children: [
+          { nodeName: "Interviews",  description: "Bi-weekly user interviews recorded and transcribed via Otter.ai." },
+          { nodeName: "Competitors", description: "Weekly competitive-intel report covering pricing, features, and messaging." }
+        ]
+      }
+    ]
+  };
+
+  // ── config builder ──────────────────────────────────────────────────────
+  function getConfig() {
+    return {
+      descriptionTarget: '#description-panel',
+      nodeStyle:         document.getElementById('ctrl-nodeStyle').value,
+      connectorStyle:    document.getElementById('ctrl-connStyle').value,
+      colors: {
+        node:      ['#c9785a','#4a9e8e','#7b5ea7','#3d7fa3','#7a9e3d'],
+        text:      '#1a1a2e',
+        connector: '#4a5068',
+        selection: '#ff6b6b',
+      },
+      force: {
+        repulsion:  parseInt(document.getElementById('ctrl-repulsion').value),
+        xScale:     parseInt(document.getElementById('ctrl-xscale').value) / 10,
+        attraction: parseInt(document.getElementById('ctrl-attraction').value) / 100,
+        damping:    0.86,
+        iterations: parseInt(document.getElementById('ctrl-iterations').value),
+      }
+    };
+  }
+
+  // ── init ────────────────────────────────────────────────────────────────
+  let map = new MindMapEdit('#mindmap-container', data, getConfig());
+  map.render();
+
+  // ── mode switcher ───────────────────────────────────────────────────────
+  document.getElementById('ctrl-mode').addEventListener('change', () => {
+    const mode = document.getElementById('ctrl-mode').value;
+    const svg = document.querySelector('.mindmap-svg');
+    if (svg) svg.remove();
+
+    if (mode === 'display') {
+      // switch to core-only (display mode)
+      map = new MindMapCore('#mindmap-container', data, getConfig());
+    } else {
+      // edit mode
+      map = new MindMapEdit('#mindmap-container', data, getConfig());
+    }
+    map.render();
+    updateExportButtonState();
+  });
+
+  // ── re-render button ────────────────────────────────────────────────────
+  document.getElementById('btn-rerender').addEventListener('click', () => {
+    const svg = document.querySelector('.mindmap-svg');
+    if (svg) svg.remove();
+    map = new MindMapEdit('#mindmap-container', data, getConfig());
+    map.render();
+  });
+
+  // ── export JSON button ──────────────────────────────────────────────────
+  function updateExportButtonState() {
+    const mode = document.getElementById('ctrl-mode').value;
+    const btn  = document.getElementById('btn-export');
+    btn.disabled = (mode === 'display');
+  }
+
+  document.getElementById('btn-export').addEventListener('click', () => {
+    if (!(map instanceof MindMapEdit)) {
+      alert('Export is only available in edit mode.');
+      return;
+    }
+
+    const exported = map.exportJSON();
+    if (!exported) {
+      alert('Export failed.');
+      return;
+    }
+
+    console.log('Exported mindmap JSON with coordinates:');
+    console.log(JSON.stringify(exported, null, 2));
+
+    const json = JSON.stringify(exported, null, 2);
+    navigator.clipboard.writeText(json).then(() => {
+      alert('✓ JSON copied to clipboard!\n\nCheck the browser console to see it, or paste it to save your layout.');
+    }).catch(() => {
+      alert('✓ JSON logged to console.\n\n(Clipboard copy failed — please copy manually from the console.)');
+    });
+
+    // update live data so switching to display mode uses the new coords
+    Object.assign(data, exported);
+  });
+
+  updateExportButtonState();
+
+  // ── slider labels ───────────────────────────────────────────────────────
+  const sliders = {
+    repulsion:  { el: 'ctrl-repulsion',  lbl: 'val-repulsion',  fmt: (v) => v },
+    xscale:     { el: 'ctrl-xscale',     lbl: 'val-xscale',     fmt: (v) => (v/10).toFixed(1) },
+    attraction: { el: 'ctrl-attraction', lbl: 'val-attraction', fmt: (v) => (v/100).toFixed(2) },
+    iterations: { el: 'ctrl-iterations', lbl: 'val-iterations', fmt: (v) => v },
+  };
+  Object.values(sliders).forEach(({ el, lbl, fmt }) => {
+    const input = document.getElementById(el);
+    const label = document.getElementById(lbl);
+    input.addEventListener('input', () => { label.textContent = fmt(parseInt(input.value)); });
+  });
+
+  // ── resize ──────────────────────────────────────────────────────────────
+  new ResizeObserver(() => { if (map && map.svg) map.update(); })
+    .observe(document.getElementById('mindmap-container'));
+
+})();
+</script>
+</body>
+</html>
