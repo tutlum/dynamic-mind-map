@@ -107,80 +107,21 @@
 
 <script src="mindmap-core.js"></script>
 <script>
-(function () {
   // This JSON includes x/y coordinates exported from edit mode.
-  const data = {
-    "nodeName": "My Project",
-    "description": "The central hub of everything. This is the root node that ties all major themes together into one cohesive vision.",
-    "color": "#c9785a",
-    "x": 370, "y": 272,
-    "children": [
-      {
-        "nodeName": "Strategy",
-        "description": "High-level planning and goal-setting. Defines KPIs and long-term roadmap for the entire initiative.",
-        "color": "#d4734a",
-        "x": 198, "y": 95,
-        "children": [
-          { "nodeName": "Goals",    "description": "Concrete, measurable objectives aligned with the company's annual OKRs.", "x": 70, "y": 70 },
-          { "nodeName": "KPIs",     "description": "Key Performance Indicators tracked weekly via the analytics dashboard.", "x": 70, "y": 142 },
-          { "nodeName": "Timeline", "description": "Quarterly milestones broken down into sprints. Updated every two weeks.", "x": 180, "y": 192 }
-        ]
-      },
-      {
-        "nodeName": "Design",
-        "description": "All UX/UI work including wireframes, prototypes, and the design system documentation.",
-        "color": "#4a9e8e",
-        "x": 318, "y": 70,
-        "children": [
-          { "nodeName": "Wireframes", "description": "Low-fidelity sketches created in Figma during discovery workshops.", "x": 458, "y": 70 },
-          { "nodeName": "Prototypes", "description": "Interactive high-fidelity prototypes used for user-testing sessions.", "x": 620, "y": 96 }
-        ]
-      },
-      {
-        "nodeName": "Engineering",
-        "description": "Backend and frontend development. Covers architecture decisions, tech stack choices, and sprint deliverables.",
-        "color": "#7b5ea7",
-        "x": 562, "y": 214,
-        "children": [
-          { "nodeName": "Frontend", "description": "React + TypeScript stack. Component library built on top of shadcn/ui.", "x": 670, "y": 170 },
-          { "nodeName": "Backend",  "description": "Node.js with Express. PostgreSQL as the primary data store.", "x": 700, "y": 242 },
-          { "nodeName": "DevOps",   "description": "CI/CD via GitHub Actions. Deployed on AWS ECS with auto-scaling.", "x": 670, "y": 314 }
-        ]
-      },
-      {
-        "nodeName": "Marketing",
-        "description": "Brand positioning, content calendar, and go-to-market strategy for the product launch.",
-        "color": "#3d7fa3",
-        "x": 462, "y": 408,
-        "children": [
-          { "nodeName": "Content", "description": "Blog posts, social media copy, and landing page copy managed in Notion.", "x": 600, "y": 408 },
-          { "nodeName": "Launch",  "description": "Coordinated launch event planned for Q2 with influencer partnerships.", "x": 600, "y": 480 }
-        ]
-      },
-      {
-        "nodeName": "Research",
-        "description": "User research, competitive analysis, and market sizing to validate product-market fit.",
-        "color": "#7a9e3d",
-        "x": 218, "y": 408,
-        "children": [
-          { "nodeName": "Interviews",  "description": "Bi-weekly user interviews recorded and transcribed via Otter.ai.", "x": 70, "y": 358 },
-          { "nodeName": "Competitors", "description": "Weekly competitive-intel report covering pricing, features, and messaging.", "x": 70, "y": 430 }
-        ]
-      }
-    ]
-  };
+  
+  fetch('umwelt.json')
+  .then(response => response.json())
+  .then(data => {
+    const map = new MindMapCore('#mindmap-container', data, {
+      descriptionTarget: '#description-panel',
+      nodeStyle:      'brush',
+      connectorStyle: 'brush',
+    });
+    map.render();
 
-  const map = new MindMapCore('#mindmap-container', data, {
-    descriptionTarget: '#description-panel',
-    nodeStyle:      'brush',
-    connectorStyle: 'brush',
+    new ResizeObserver(() => { if (map && map.svg) map.update(); })
+      .observe(document.getElementById('mindmap-container'));
   });
-  map.render();
-
-  // resize observer
-  new ResizeObserver(() => { if (map && map.svg) map.update(); })
-    .observe(document.getElementById('mindmap-container'));
-})();
 </script>
 </body>
 </html>

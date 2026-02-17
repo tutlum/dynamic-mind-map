@@ -184,7 +184,7 @@
       <h4>Force Layout</h4>
       <div class="ctrl-row">
         <label>Repulsion</label>
-        <input type="range" id="ctrl-repulsion" min="400" max="5000" value="2200" />
+        <input type="range" id="ctrl-repulsion" min="400" max="20000" value="2200" />
         <span class="range-val" id="val-repulsion">2200</span>
       </div>
       <div class="ctrl-row">
@@ -228,7 +228,7 @@
 (function () {
 
   // ── data — colors only on root + depth-1; children inherit + lighten ─────
-  const data = {
+  let data = {
     nodeName:    "My Project",
     description: "The central hub of everything. This is the root node that ties all major themes together into one cohesive vision.",
     color:       "#c9785a",
@@ -307,7 +307,18 @@
 
   // ── init ────────────────────────────────────────────────────────────────
   let map = new MindMapEdit('#mindmap-container', data, getConfig());
-  map.render();
+  //map.render();
+  fetch('umwelt.json')
+  .then(response => response.json())
+  .then(datax => {
+    map = new MindMapCore('#mindmap-container', datax, {
+      descriptionTarget: '#description-panel',
+      nodeStyle:      'brush',
+      connectorStyle: 'brush',
+    });
+    data=datax;
+    map.render();
+  });
 
   // ── mode switcher ───────────────────────────────────────────────────────
   document.getElementById('ctrl-mode').addEventListener('change', () => {
