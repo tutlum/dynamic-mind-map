@@ -323,12 +323,6 @@ You can tweak these parameters via the `force` option or the sliders in `demo.ht
 
 ---
 
-## License
-
-MIT (or specify your license here)
-
----
-
 ## Credits
 
 Built with vanilla JavaScript and SVG. Uses HSL color manipulation for automatic lightening, and organic brush-stroke paths via SVG filters.
