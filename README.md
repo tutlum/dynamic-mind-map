@@ -2,6 +2,10 @@
 
 A lightweight, modular SVG mindmap library with separate display and edit capabilities.
 
+## AI disclaimer
+This tool was initially and mainly created by claude.ai using specific creator promts.
+Some parts were changed to the liking of the creator.
+
 ---
 
 ## Architecture
