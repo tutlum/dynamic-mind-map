@@ -394,7 +394,7 @@
       const ns = 'http://www.w3.org/2000/svg';
       const x1 = pNode.x + pNode.w / 2, y1 = pNode.y + pNode.h / 2;
       const x2 = cNode.x + cNode.w / 2, y2 = cNode.y + cNode.h / 2;
-      const color = cNode.color;
+      const color = lightenHex(cNode.color, -30);
 
       if (this.opts.connectorStyle === 'brush') {
         const path = document.createElementNS(ns, 'path');
@@ -456,7 +456,8 @@
         shape.setAttribute('fill',   color);
         shape.setAttribute('filter', isRoot ? 'url(#mm-brush-filter) url(#mm-shadow)' : 'url(#mm-brush-filter)');
         shape.setAttribute('class',  'mm-node-shape');
-        if (isRoot) { shape.setAttribute('stroke', '#fff'); shape.setAttribute('stroke-width', '2.5'); }
+        shape.setAttribute('stroke', lightenHex(color, -30));
+        if (isRoot) { shape.setAttribute('stroke-width', '2.5'); } else {shape.setAttribute('stroke-width', '1.5');}
         g.appendChild(shape);
       } else {
         const rect = document.createElementNS(ns, 'rect');
